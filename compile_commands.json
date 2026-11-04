@@ -1,0 +1,19 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-c",
+      "-std=c++17",
+      "-Wall",
+      "-Wextra",
+      "-g",
+      "-Isrc/include",
+      "-o",
+      "lisp",
+      "src/main.cpp"
+    ],
+    "directory": "/home/pc/code/arena-lisp",
+    "file": "/home/pc/code/arena-lisp/src/main.cpp",
+    "output": "/home/pc/code/arena-lisp/lisp"
+  }
+]
