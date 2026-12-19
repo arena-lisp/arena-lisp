@@ -24,7 +24,6 @@ int main() {
   run("(if (> x 3) 100 200)", env); // 100
   run("(if (< x 3) 100 200)", env); // 200
 
-  /* Only the taken branch runs, so the division by zero never happens. */
   run("(define y 0)", env);           // 0
   run("(if (= y 0) 0 (/ 1 y))", env); // 0
 
