@@ -81,10 +81,43 @@ private:
   Value evaluate_list() {
     const std::string &op = read_operator();
 
-    Value result = (op == "define") ? evaluate_define() : evaluate_call(op);
+    Value result = (op == "define") ? evaluate_define()
+                   : (op == "if")   ? evaluate_if()
+                                    : evaluate_call(op);
 
     expect_right_paren();
     return result;
+  }
+
+  Value evaluate_if() {
+    bool condition = boolean(evaluate_expression());
+
+    if (condition) {
+      Value result = evaluate_expression();
+      skip_expression();
+      return result;
+    }
+
+    skip_expression();
+    return evaluate_expression();
+  }
+
+  void skip_expression() {
+    const Token &first = read_token();
+
+    if (first.type == TokenType::RIGHT_PAREN)
+      throw std::runtime_error("Expected an expression");
+    if (first.type != TokenType::LEFT_PAREN)
+      return;
+
+    int depth = 1;
+    while (depth > 0) {
+      TokenType type = read_token().type;
+      if (type == TokenType::LEFT_PAREN)
+        ++depth;
+      else if (type == TokenType::RIGHT_PAREN)
+        --depth;
+    }
   }
 
   Value evaluate_define() {
