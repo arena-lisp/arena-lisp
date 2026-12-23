@@ -4,32 +4,35 @@
 #include <stdexcept>
 #include <variant>
 
-#include "custom_functions.hpp" /* User-defined functions are defined here */
+#include "custom_functions.hpp" 
 
-/* A simple top-down parser using the "recursive descent". */
+/* Recursive descent parser and evaluator. Hence, one function per grammar rule for:
 
-class Evaluator {
+     Program ::= Expr EOF
+     Expr    ::= Atom | List
+     Atom    ::= NUMBER | SYMBOL
+     List    ::= "(" Form ")"
+     Form    ::= "define" SYMBOL Expr
+               | "if" Expr Expr Expr
+               | CallOp Expr*
+     CallOp  ::= SYMBOL \ {"define", "if"}
+     Expr*   ::= Expr Expr* | empty
+
+   The untaken branch of an "if" goes through the same rules with active = false (an arguemnt it receives):
+   As an example for `(if (< 1 2) 10 (define x 5))`, (< 1 2) is true and 10 is parsed with active = true, so 10 gets returned. */
+
+class Parser {
 public:
-  explicit Evaluator(const std::vector<Token> &tokens, Environment &env)
+  Parser(const std::vector<Token> &tokens, Environment &env)
       : tokens(tokens), env(env) {}
 
-  Value evaluate_expression() {
-    const Token &token = read_token();
-
-    switch (token.type) {
-    case TokenType::NUMBER:
-      return std::stod(token.value);
-    case TokenType::SYMBOL:
-      return lookup_symbol(token.value);
-    case TokenType::LEFT_PAREN:
-      return evaluate_list();
-    case TokenType::RIGHT_PAREN:
-      throw std::runtime_error("Unexpected closing parenthesis");
-    }
-    throw std::runtime_error("Unexpected token");
+  /* Program ::= Expr EOF */
+  Value program() {
+    Value result = expr(true);
+    if (!at_end())
+      throw std::runtime_error("Unexpected token after expression");
+    return result;
   }
-
-  bool at_end() const { return pos >= tokens.size(); }
 
 private:
   const std::vector<Token> &tokens;
@@ -38,20 +41,23 @@ private:
 
   /* Token helpers */
 
-  bool at_right_paren() const {
-    return !at_end() && tokens[pos].type == TokenType::RIGHT_PAREN;
-  }
+  bool at_end() const { return pos >= tokens.size(); }
 
-  const Token &read_token() {
+  /* The next token, without consuming it */
+  const Token &next_token() const {
     if (at_end())
       throw std::runtime_error("Unexpected end of input");
-    return tokens[pos++];
+    return tokens[pos];
   }
 
-  const Token &read_symbol(const char *error_msg) {
-    if (at_end() || tokens[pos].type != TokenType::SYMBOL)
-      throw std::runtime_error(error_msg);
-    return tokens[pos++];
+  const Token &advance() {
+    const Token &token = next_token();
+    ++pos;
+    return token;
+  }
+
+  bool at_right_paren() const {
+    return !at_end() && tokens[pos].type == TokenType::RIGHT_PAREN;
   }
 
   void expect_right_paren() {
@@ -62,7 +68,104 @@ private:
     ++pos;
   }
 
-  /* Evaluation helpers */
+  /* Grammar rules */
+
+  /* Expr ::= Atom | List */
+  Value expr(bool active) {
+    return next_token().type == TokenType::LEFT_PAREN ? list(active) : atom(active);
+  }
+
+  /* Atom ::= NUMBER | SYMBOL */
+  Value atom(bool active) {
+    const Token &token = advance();
+
+    if (token.type == TokenType::NUMBER)
+      return active ? std::stod(token.value) : 0.0;
+    if (token.type == TokenType::SYMBOL)
+      return active ? lookup_symbol(token.value) : Value{0.0};
+
+    throw std::runtime_error("Unexpected closing parenthesis");
+  }
+
+  /* List ::= "(" Form ")" */
+  Value list(bool active) {
+    advance(); /* "(", already checked by expr */
+    Value result = form(active);
+    expect_right_paren();
+    return result;
+  }
+
+  /* Form ::= "define" SYMBOL Expr | "if" Expr Expr Expr | CallOp Expr* */
+  Value form(bool active) {
+    const Token &head = next_token();
+    if (head.type != TokenType::SYMBOL)
+      throw std::runtime_error("Expected an operator");
+
+    if (head.value == "define")
+      return define_form(active);
+    if (head.value == "if")
+      return if_form(active);
+    return call_form(active);
+  }
+
+  /* "define" SYMBOL Expr */
+  Value define_form(bool active) {
+    advance(); /* "define" */
+
+    if (at_end() || next_token().type != TokenType::SYMBOL)
+      throw std::runtime_error("Expected a variable name");
+    const std::string &name = advance().value;
+
+    if (at_end() || at_right_paren())
+      throw std::runtime_error("Expected a value");
+
+    Value value = expr(active);
+    if (active)
+      env[name] = value;
+    return value;
+  }
+
+  /* "if" Expr Expr Expr */
+  Value if_form(bool active) {
+    advance(); /* "if" */
+
+    Value test = expr(active);
+    bool condition = active && boolean(test);
+
+    Value then_value = expr(active && condition);
+    Value else_value = expr(active && !condition);
+
+    return condition ? then_value : else_value;
+  }
+
+  /* CallOp Expr* */
+  Value call_form(bool active) {
+    const std::string &name = call_op();
+    const FunctionEntry *fn = active ? &lookup_function(name) : nullptr;
+
+    Args args;
+    expr_list(args, active);
+
+    if (!active)
+      return 0.0;
+
+    check_arity(*fn, args, name);
+    return fn->fn(args);
+  }
+
+  /* CallOp ::= SYMBOL \ {"define", "if"}, the exclusion is done in form() */
+  const std::string &call_op() { return advance().value; }
+
+  /* Expr* ::= Expr Expr* | empty */
+  void expr_list(Args &args, bool active) {
+    if (at_end() || at_right_paren())
+      return; /* empty */
+
+    args.push_back(expr(active));
+    expr_list(args, active);
+  }
+
+  /* Semantics */
 
   Value lookup_symbol(const std::string &name) const {
     auto it = env.find(name);
@@ -71,71 +174,13 @@ private:
     return it->second;
   }
 
-  const std::string &read_operator() {
-    const Token &op = read_token();
-    if (op.type != TokenType::SYMBOL)
-      throw std::runtime_error("Expected an operator");
-    return op.value;
-  }
-
-  Value evaluate_list() {
-    const std::string &op = read_operator();
-
-    Value result = (op == "define") ? evaluate_define()
-                   : (op == "if")   ? evaluate_if()
-                                    : evaluate_call(op);
-
-    expect_right_paren();
-    return result;
-  }
-
-  Value evaluate_if() {
-    bool condition = boolean(evaluate_expression());
-
-    if (condition) {
-      Value result = evaluate_expression();
-      skip_expression();
-      return result;
-    }
-
-    skip_expression();
-    return evaluate_expression();
-  }
-
-  void skip_expression() {
-    const Token &first = read_token();
-
-    if (first.type == TokenType::RIGHT_PAREN)
-      throw std::runtime_error("Expected an expression");
-    if (first.type != TokenType::LEFT_PAREN)
-      return;
-
-    int depth = 1;
-    while (depth > 0) {
-      TokenType type = read_token().type;
-      if (type == TokenType::LEFT_PAREN)
-        ++depth;
-      else if (type == TokenType::RIGHT_PAREN)
-        --depth;
-    }
-  }
-
-  Value evaluate_define() {
-    const std::string &name = read_symbol("Expected a variable name").value;
-
-    if (at_end() || at_right_paren())
-      throw std::runtime_error("Expected a value");
-
-    Value value = evaluate_expression();
-    env[name] = value;
-    return value;
-  }
-
-  Args evaluate_args() {
-    Args args;
-    while (!at_end() && !at_right_paren())
-      args.push_back(evaluate_expression());
-    return args;
+  static const FunctionEntry &lookup_function(const std::string &name) {
+    const FunctionEntry *fn = find_function(name);
+    if (!fn)
+      fn = find_custom_function(name); /* user-defined functions */
+    if (!fn)
+      throw std::runtime_error("Unknown operator: " + name);
+    return *fn;
   }
 
   static void check_arity(const FunctionEntry &fn, const Args &args,
@@ -143,30 +188,8 @@ private:
     if (args.size() < fn.min_args || args.size() > fn.max_args)
       throw std::runtime_error("Wrong number of arguments for " + name);
   }
-
-  Value evaluate_call(const std::string &name) {
-    const FunctionEntry *fn = find_function(name);
-
-    if (!fn)
-      fn = find_custom_function(
-          name); /* This is how we load a custom function */
-    if (!fn)
-      throw std::runtime_error("Unknown operator: " + name);
-
-    Args args = evaluate_args();
-    check_arity(*fn, args, name);
-
-    return fn->fn(args);
-  }
 };
 
 Value evaluate(const std::vector<Token> &tokens, Environment &env) {
-  Evaluator evaluator(tokens, env);
-
-  Value result = evaluator.evaluate_expression();
-
-  if (!evaluator.at_end())
-    throw std::runtime_error("Unexpected token after expression");
-
-  return result;
+  return Parser(tokens, env).program();
 }
