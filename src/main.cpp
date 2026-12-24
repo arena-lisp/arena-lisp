@@ -1,6 +1,7 @@
 #include "evaluator.hpp"
 #include "tokenizer.hpp"
 
+#include <exception>
 #include <iostream>
 #include <string>
 #include <variant>
@@ -14,21 +15,16 @@ static void run(const std::string &source, Environment &env) {
 
 int main() {
   Environment env;
+  std::string line;
 
-  run("(add 2 3)", env);             // 5
-  run("(pow 2 10)", env);            // 1024
-  run("(define x (add 2 3))", env);  // 5
-  run("(pow x 2)", env);             // 25
-  run("(< (pow 2 3) (+ 4 5))", env); // true
+  while (std::cout << "> " && std::getline(std::cin, line)) {
+    if (line.find_first_not_of(" \t\r") == std::string::npos)
+      continue; /* empty line */
 
-  run("(if (> x 3) 100 200)", env); // 100
-  run("(if (< x 3) 100 200)", env); // 200
-
-  run("(define y 0)", env);           // 0
-  run("(if (= y 0) 0 (/ 1 y))", env); // 0
-
-  run("(if (and (> x 0) (< x 10)) (pow x 2) (add x 1))", env); // 25
-
-  /* Nested if */
-  run("(if (< x 3) 1 (if (< x 10) 2 3))", env); // 2
+    try {
+      run(line, env);
+    } catch (const std::exception &e) {
+      std::cerr << "error: " << e.what() << '\n';
+    }
+  }
 }

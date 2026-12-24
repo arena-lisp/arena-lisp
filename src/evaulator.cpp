@@ -2,11 +2,11 @@
 #include "functions.hpp"
 #include "value.hpp"
 #include <stdexcept>
-#include <variant>
 
-#include "custom_functions.hpp" 
+#include "custom_functions.hpp"
 
-/* Recursive descent parser and evaluator. Hence, one function per grammar rule for:
+/* Recursive descent parser and evaluator. Hence, one function per grammar rule
+   for:
 
      Program ::= Expr EOF
      Expr    ::= Atom | List
@@ -18,8 +18,9 @@
      CallOp  ::= SYMBOL \ {"define", "if"}
      Expr*   ::= Expr Expr* | empty
 
-   The untaken branch of an "if" goes through the same rules with active = false (an arguemnt it receives):
-   As an example for `(if (< 1 2) 10 (define x 5))`, (< 1 2) is true and 10 is parsed with active = true, so 10 gets returned. */
+   The untaken branch of an "if" goes through the same rules with active = false
+   (an arguemnt it receives): As an example for `(if (< 1 2) 10 (define x 5))`,
+   (< 1 2) is true and 10 is parsed with active = true, so 10 gets returned. */
 
 class Parser {
 public:
@@ -72,7 +73,8 @@ private:
 
   /* Expr ::= Atom | List */
   Value expr(bool active) {
-    return next_token().type == TokenType::LEFT_PAREN ? list(active) : atom(active);
+    return next_token().type == TokenType::LEFT_PAREN ? list(active)
+                                                      : atom(active);
   }
 
   /* Atom ::= NUMBER | SYMBOL */
@@ -144,7 +146,9 @@ private:
     const FunctionEntry *fn = active ? &lookup_function(name) : nullptr;
 
     Args args;
-    expr_list(args, active);
+    /* expr_star recursively calls itself and adds expr's (atom or result of a
+     * call, etc) to the args */
+    expr_star(args, active);
 
     if (!active)
       return 0.0;
@@ -157,12 +161,12 @@ private:
   const std::string &call_op() { return advance().value; }
 
   /* Expr* ::= Expr Expr* | empty */
-  void expr_list(Args &args, bool active) {
+  void expr_star(Args &args, bool active) {
     if (at_end() || at_right_paren())
       return; /* empty */
 
     args.push_back(expr(active));
-    expr_list(args, active);
+    expr_star(args, active);
   }
 
   /* Semantics */
