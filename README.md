@@ -4,35 +4,21 @@
 
 This Lisp interpreter is intentionally minimal, and designed to be used in resource-constrained devices like microcontroller units (MCUs).
 It supports `define`, `if`, arithmetic (`+`, `-`, `*`, `/`), comparisons (`<`, `>`, `<=`, `>=`, `=`, `!=`) and boolean logic (`and`, `or`, `not`).
-For example, this interpreter can evaluate s-expressions as follows:
 
-```cpp
-#include "evaluator.hpp"
-#include "tokenizer.hpp"
+Once `arena-lisp` is compiled and executed, it gives a REPL which can be interpret the following example Lisp code:
 
-#include <iostream>
-#include <string>
-#include <variant>
-
-static void run(const std::string &source, Environment &env) {
-  Value result = evaluate(tokenize(source), env);
-  std::visit(
-      [](const auto &value) { std::cout << std::boolalpha << value << '\n'; },
-      result);
-}
-
-int main() {
-  Environment env;
-
-  run("(define x (+ 2 3))", env);    // 5
-  run("(+ 2 3)", env);               // 5
-  run("(pow 2 10)", env);            // 1024
-  run("(if (> x 3) 100 200)", env);  // 100
-  run("(if (< x 3) 100 200)", env);  // 200
-
-  /* Only the taken branch is evaluated, so there is no division by zero. */
-  run("(define y 0)", env);            // 0
-  run("(if (= y 0) 0 (/ 1 y))", env);  // 0
+```bash
+$ ./arena-lisp
+> (define x (+ 2 3))
+5
+> (+ 2 3)
+5
+> (pow 2 10)
+1024
+> (if (> x 3) 100 200)
+100
+> (if (< x 3) 100 200)
+200
 }
 ```
 
