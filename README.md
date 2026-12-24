@@ -19,7 +19,6 @@ $ ./arena-lisp
 100
 > (if (< x 3) 100 200)
 200
-}
 ```
 
 More complicated tasks are handled by user-defined C++ functions, which are defined and registered in `arena-lisp`.
