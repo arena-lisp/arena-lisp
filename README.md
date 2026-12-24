@@ -46,12 +46,10 @@ inline constexpr FunctionEntry CUSTOM_FUNCTIONS[] = {
 
 Finally, the `pow` function can be used in s-expressions as follows:
 
-```cpp
-int main() {
-  Environment env;
-  run("(pow 2 10)", env);            // 1024
-  run("(< (pow 2 3) (+ 4 5))", env); // true
-}
+```bash
+$ ./arena-lisp
+> (pow 2 10)
+1024
 ```
 
 ## Build
