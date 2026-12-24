@@ -9,12 +9,12 @@ Once `arena-lisp` is compiled and executed, it gives a REPL which can be interpr
 
 ```bash
 $ ./arena-lisp
-> (define x (+ 2 3))
-5
 > (+ 2 3)
 5
 > (pow 2 10)
 1024
+> (define x (+ 2 3))
+5
 > (if (> x 3) 100 200)
 100
 > (if (< x 3) 100 200)
