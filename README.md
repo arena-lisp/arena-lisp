@@ -2,7 +2,7 @@
 
 `arena-lisp` is a tiny Lisp interpreter written in C++17 that evaluates [s-expressions](https://en.wikipedia.org/wiki/S-expression).
 
-This Lisp interpreter was intentionally built to be minimal, and was designed to be used in resource-constrained devices like microcontroller units (MCUs).
+This Lisp interpreter is intentionally built to be minimal, and designed to be used in resource-constrained devices like microcontroller units (MCUs).
 It supports `define`, `if`, arithmetic (`+`, `-`, `*`, `/`), comparisons (`<`, `>`, `<=`, `>=`, `=`, `!=`) and boolean logic (`and`, `or`, `not`).
 
 Once `arena-lisp` is compiled and executed, it gives a REPL which can be interpret the following example Lisp code:
